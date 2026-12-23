@@ -89,7 +89,7 @@ Use these steps if the plugin can't be installed:
 3. Run `plugin/build.sh`, which writes `dist/zotero-accessible-setup.xpi`.
 4. Run `gh release create vX.Y.Z dist/zotero-accessible-setup.xpi`, then push `main`. Installed copies pick up the update from `updates.json` on `main`.
 
-Zotero rejects plugin manifests without `applications.zotero.update_url` and `strict_max_version`. The manifest allows Zotero 7 to 10; bump `strict_max_version` when Zotero 11 ships.
+Zotero rejects plugin manifests without `applications.zotero.update_url` and `strict_max_version`. The manifest allows Zotero 7 to 11.
 
 ## Implementation notes
 
@@ -97,6 +97,8 @@ The plugin uses a few Zotero internals, so re-test it after major Zotero updates
 
 - The Inbox default wraps `Zotero.Server.Connector.getSaveTarget`; the original is restored when the plugin is disabled.
 - New Inbox items get "To read" as an automatic tag (type 1), because the connector's save session rewrites manual tags when she edits the popup but keeps automatic ones. A side effect: Zotero's "Delete Automatic Tags in This Library" would remove these "To read" tags.
+- Zotero 11 can show several library tabs, and only the first keeps the plain element ids. The buttons are added per library view (`onLibraryViewLoad`), and pane elements are looked up through `libraryView.getElement`.
+- From Zotero 11 on, `collapsed="false"` counts as collapsed, so the plugin removes the attribute instead.
 - Tag button and number-key feedback wraps `Zotero.Tags.toggleItemsListTags`, the function Zotero's 1 to 9 keys call.
 - Columns are set through `ZoteroPane.itemsView.tree._columns.toggleHidden`, the same call the column menu uses, followed by fixed widths, because unhiding columns before layout can leave the Year column as wide as the window.
 - Reading Mode is switched on through `reader._internalReader._handleReadingModeEnabledChange`, the toolbar button's handler, on the `tab` notifier's `add` or `load` event. `Zotero.SDT.getPack` is checked first so documents Zotero can't reflow stay as they are without an error banner. The reflow view ignores `reader.ebookFontFamily`, so the plugin sets the font on it, and sets line height and page width through `_handleAppearanceChange` with `Cu.cloneInto`, because the reader runs in its own compartment. `Cmd+Shift+R`, `Cmd+Shift+L`, and `Cmd+Shift+F` are taken in Zotero 10 (Read Aloud, advanced search), so the plugin uses `M` and `H`.
@@ -116,6 +118,8 @@ Plugin 1.2.0 was tested on a live headless Zotero 10.0.8 (Linux build), with scr
 - Focus view hid and restored both panes; column widths stayed the same. Low-glare mode switched the backgrounds and the reader theme.
 - Item details showed only filled fields (Item Type, Title, Author, Date, and the dates added and modified).
 - Upgrade from level 2 ran only the level 3 steps. Upgrade from 1.0.1 and restart persistence were tested for 1.1.0.
+
+Plugin 1.3.0 was tested on headless Zotero 11.0 and 10.0.11 (Linux builds): Focus view hides and restores both panes, the buttons appear in every library tab and window of Zotero 11, tag feedback, the Inbox default, and Reading Mode.
 
 Not tested here: the macOS build, the Safari and Chrome connectors themselves, sync, the iPad app, and the `updates.json` auto-update flow.
 

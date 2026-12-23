@@ -36,6 +36,30 @@ AccessibleSetup = {
 		Zotero.Reader.registerEventListener('renderToolbar', this.toolbarHandler, this.id);
 	},
 
+	// Zotero 11 can show several library tabs, and only the first one keeps the
+	// plain element ids. Zotero 10 has no libraryView.
+	libraryViews(window) {
+		return window.ZoteroPane?.libraryViews ?? [window.document];
+	},
+
+	getElement(view, id) {
+		return view.getElement ? view.getElement(id) : view.getElementById(id);
+	},
+
+	activeView(window) {
+		return window.ZoteroPane?.libraryViews ? window.ZoteroPane.libraryView : window.document;
+	},
+
+	// From Zotero 11 on, collapsed="false" counts as collapsed
+	isCollapsed(elem) {
+		return !!elem?.hasAttribute('collapsed') && elem.getAttribute('collapsed') != 'false';
+	},
+
+	setCollapsed(elem, collapsed) {
+		if (collapsed) elem.setAttribute('collapsed', 'true');
+		else elem.removeAttribute('collapsed');
+	},
+
 	pref(name, fallback) {
 		let value = Zotero.Prefs.get('accessiblesetup.' + name);
 		return value === undefined ? fallback : value;
@@ -87,9 +111,9 @@ AccessibleSetup = {
 
 	// Status tag buttons for the selected items: one fixed trackpad target per
 	// tag, same effect as the number keys.
-	addTagButtons(window) {
+	addTagButtons(window, view) {
 		let doc = window.document;
-		let anchor = doc.getElementById('accessible-setup-focus-button');
+		let anchor = this.focusButton(view);
 		if (!anchor) return;
 		for (let [name, color] of this.TAGS.slice().reverse()) {
 			let button = doc.createElementNS('http://www.w3.org/1999/xhtml', 'button');
@@ -273,7 +297,7 @@ AccessibleSetup = {
 		let toast = window?.document.getElementById('accessible-setup-toast');
 		if (!toast) return;
 		let area = window.Zotero_Tabs?.selectedType == 'library'
-			? window.document.getElementById('zotero-items-pane')?.getBoundingClientRect()
+			? this.getElement(this.activeView(window), 'zotero-items-pane')?.getBoundingClientRect()
 			: null;
 		if (!area?.width) area = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 		toast.textContent = text;
@@ -288,28 +312,30 @@ AccessibleSetup = {
 	// Hide or show the collections pane and the item pane together, so only
 	// the item list is left. Same steps as View > Layout.
 	toggleFocusView(window) {
-		let doc = window.document;
-		let collectionsPane = doc.getElementById('zotero-collections-pane');
-		let itemPane = doc.getElementById('zotero-item-pane');
-		let hide = collectionsPane.getAttribute('collapsed') != 'true' || itemPane.getAttribute('collapsed') != 'true';
-		doc.getElementById('zotero-collections-splitter').setAttribute('state', hide ? 'collapsed' : 'open');
-		collectionsPane.setAttribute('collapsed', hide);
-		doc.getElementById('zotero-items-splitter').setAttribute('state', hide ? 'collapsed' : 'open');
-		itemPane.setAttribute('collapsed', hide);
+		let view = this.activeView(window);
+		if (!view) return;
+		let hide = !this.isFocusView(view);
+		for (let [pane, splitter] of [['zotero-collections-pane', 'zotero-collections-splitter'], ['zotero-item-pane', 'zotero-items-splitter']]) {
+			this.getElement(view, splitter).setAttribute('state', hide ? 'collapsed' : 'open');
+			this.setCollapsed(this.getElement(view, pane), hide);
+		}
 		window.ZoteroPane.updateLayoutConstraints();
-		this.updateFocusButton(window);
+		this.updateFocusButton(view);
 		this.showToast(hide ? 'Focus view: only the item list' : 'All panes shown');
 	},
 
-	isFocusView(window) {
-		let doc = window.document;
-		return doc.getElementById('zotero-collections-pane')?.getAttribute('collapsed') == 'true'
-			&& doc.getElementById('zotero-item-pane')?.getAttribute('collapsed') == 'true';
+	isFocusView(view) {
+		return !!view && this.isCollapsed(this.getElement(view, 'zotero-collections-pane'))
+			&& this.isCollapsed(this.getElement(view, 'zotero-item-pane'));
 	},
 
-	updateFocusButton(window) {
-		let button = window.document.getElementById('accessible-setup-focus-button');
-		if (button) button.textContent = this.isFocusView(window) ? 'Show all panes' : 'Focus view';
+	focusButton(view) {
+		return view.querySelector('.accessible-setup-focus-button');
+	},
+
+	updateFocusButton(view) {
+		let button = this.focusButton(view);
+		if (button) button.textContent = this.isFocusView(view) ? 'Show all panes' : 'Focus view';
 	},
 
 	activeReader(window) {
@@ -442,7 +468,7 @@ AccessibleSetup = {
 		let popup = doc.getElementById('menu_viewPopup');
 		if (!popup) return;
 		let items = [
-			['Focus View (Hide Side Panes)', () => this.isFocusView(window), () => this.toggleFocusView(window), 'Shift+H'],
+			['Focus View (Hide Side Panes)', () => this.isFocusView(this.activeView(window)), () => this.toggleFocusView(window), 'Shift+H'],
 			['Open PDFs in Reading Mode', () => this.pref('autoReadingMode', true), () => Zotero.Prefs.set('accessiblesetup.autoReadingMode', !this.pref('autoReadingMode', true))],
 			['Low-Glare Colors (Cream Background)', () => this.pref('lowGlare', false), () => Zotero.Prefs.set('accessiblesetup.lowGlare', !this.pref('lowGlare', false))],
 			['Show Empty Fields in Item Details', () => this.pref('showEmptyFields', false), () => Zotero.Prefs.set('accessiblesetup.showEmptyFields', !this.pref('showEmptyFields', false))],
@@ -461,22 +487,24 @@ AccessibleSetup = {
 			return [menuitem, isChecked];
 		});
 		let onShowing = () => {
-			for (let [menuitem, isChecked] of menuitems) menuitem.setAttribute('checked', !!isChecked());
+			for (let [menuitem, isChecked] of menuitems) {
+				if (isChecked()) menuitem.setAttribute('checked', 'true');
+				else menuitem.removeAttribute('checked');
+			}
 		};
 		popup.addEventListener('popupshowing', onShowing);
 		window.__accessibleSetupMenuHandler = onShowing;
 	},
 
-	addFocusButton(window) {
+	addFocusButton(window, view) {
 		let doc = window.document;
-		let anchor = doc.getElementById('zotero-tb-note-add');
+		let anchor = this.getElement(view, 'zotero-tb-note-add');
 		if (!anchor) return;
 		let button = doc.createElementNS('http://www.w3.org/1999/xhtml', 'button');
-		button.id = 'accessible-setup-focus-button';
-		button.className = 'accessible-setup-added';
+		button.className = 'accessible-setup-added accessible-setup-focus-button';
 		button.addEventListener('click', () => this.toggleFocusView(window));
 		anchor.after(button);
-		this.updateFocusButton(window);
+		this.updateFocusButton(view);
 	},
 
 	// Tint the whole item row with its colored tag, for whatever colors are
@@ -490,7 +518,7 @@ AccessibleSetup = {
 			}
 		}
 		// Later rules win, so the lowest tag position goes last. !important beats the odd-row stripe rule.
-		return colors.reverse().map(c => `#zotero-items-tree .row:not(.selected):has(.tag-swatch[data-color="${c}"]) `
+		return colors.reverse().map(c => `:is(#zotero-items-tree, .zotero-items-tree) .row:not(.selected):has(.tag-swatch[data-color="${c}"]) `
 			+ `{ background-color: color-mix(in srgb, ${c} 30%, white) !important; color: #000 !important; }`).join('\n');
 	},
 
@@ -501,6 +529,12 @@ AccessibleSetup = {
 
 	updateTagTintAllWindows() {
 		for (let win of Zotero.getMainWindows()) this.updateTagTint(win);
+	},
+
+	addToLibraryView(window, view) {
+		if (this.focusButton(view)) return;
+		this.addFocusButton(window, view);
+		this.addTagButtons(window, view);
 	},
 
 	addToWindow(window) {
@@ -528,8 +562,7 @@ AccessibleSetup = {
 		toast.hidden = true;
 		doc.documentElement.appendChild(toast);
 
-		this.addFocusButton(window);
-		this.addTagButtons(window);
+		for (let view of this.libraryViews(window)) this.addToLibraryView(window, view);
 		this.addViewMenuItems(window);
 		this.applyRootAttributes(window);
 

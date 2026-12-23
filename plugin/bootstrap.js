@@ -24,6 +24,11 @@ function onMainWindowUnload({ window }) {
 	AccessibleSetup.removeFromWindow(window);
 }
 
+// Zotero 11: one call per library tab
+function onLibraryViewLoad({ window, libraryView }) {
+	AccessibleSetup?.addToLibraryView(window, libraryView);
+}
+
 function shutdown() {
 	if (AccessibleSetup) {
 		AccessibleSetup.shutdown();
