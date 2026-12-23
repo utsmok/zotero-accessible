@@ -73,7 +73,7 @@ tooltip {
 }
 
 /* "Focus view" and status tag buttons in the item list toolbar */
-#accessible-setup-focus-button,
+.accessible-setup-focus-button,
 .accessible-setup-tag-button {
 	font: inherit;
 	font-weight: bold;
@@ -88,7 +88,7 @@ tooltip {
 .accessible-setup-tag-button {
 	border-inline-start-width: 12px;
 }
-#accessible-setup-focus-button:hover,
+.accessible-setup-focus-button:hover,
 .accessible-setup-tag-button:hover {
 	background: #000;
 	color: #fff;
