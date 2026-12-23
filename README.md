@@ -121,7 +121,9 @@ Plugin 1.2.0 was tested on a live headless Zotero 10.0.8 (Linux build), with scr
 
 Plugin 1.3.0 was tested on headless Zotero 11.0 and 10.0.11 (Linux builds): Focus view hides and restores both panes, the buttons appear in every library tab and window of Zotero 11, tag feedback, the Inbox default, and Reading Mode.
 
-Not tested here: the macOS build, the Safari and Chrome connectors themselves, sync, the iPad app, and the `updates.json` auto-update flow.
+The automatic update from 1.2.0 to 1.3.0 was tested in Zotero 11.0. Zotero 11 disables 1.2.0, and its background update check installs 1.3.0 and enables the plugin again.
+
+Not tested here: the macOS build, the Safari and Chrome connectors themselves, sync, and the iPad app.
 
 ## Sources
 
